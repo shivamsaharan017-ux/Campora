@@ -31,9 +31,26 @@ Or use `docker compose up --build`; the frontend and API run in separate contain
 - Study & reuse includes department, subject, and unit filters and has note metadata fields for member uploads. The starter guides are broad references; course names and unit order vary by institution.
 - Clicking a study guide opens a generated PDF for that subject, organized by its available units and topic summaries.
 - CoolBlock is a weather-only dashboard: enter a city, region, and/or country to view current conditions and a five-day forecast. The selected location is remembered in this browser.
-- Weather lookup uses Open-Meteo geocoding and forecast services from the backend, so the server needs internet access. No browser location permission is used. The dashboard links to Open-Meteo for attribution; its free API is for non-commercial use.
-- Resource reading entry for energy, water, waste diversion, reusables, and rescued food. Resource dashboards show member-entered readings stored in SQLite, with no invented totals.
+- In local mode, weather comes through the Python backend. In Firebase mode, the browser requests Open-Meteo directly. No browser location permission is used. The dashboard links to Open-Meteo for attribution; its free API is for non-commercial use.
+- Resource reading entry for energy, water, waste diversion, reusables, and rescued food. Local mode stores readings in SQLite; Firebase mode stores them in Firestore. Neither mode invents totals.
 - No package installation is required.
+
+## Firebase deployment
+
+Campora is deployed at **[campora-campus-hub-26b6a2.web.app](https://campora-campus-hub-26b6a2.web.app)**. The Firebase project ID is `campora-campus-hub-26b6a2`.
+
+The hosted app uses Firebase Hosting, Firebase Authentication, and Cloud Firestore. Email/Password and Anonymous sign-in are enabled. The default Standard Firestore database is in `asia-south1`; `firestore.rules` is deployed. `.firebaserc` selects this project for Firebase CLI commands. Local Python/SQLite mode remains available for development. The hosted app makes direct browser SDK calls and does not use Cloud Functions, Cloud Run, or Cloud Storage.
+
+The Firebase project has no billing account linked. Keep it on the **Spark** plan and do not add billing or upgrade to Blaze. Spark includes no-cost quotas; Firestore has 1 GiB storage, 50,000 document reads/day, 20,000 writes/day, 20,000 deletes/day, and 10 GiB/month outbound transfer. Hosting includes 10 GB stored content and 360 MB/day transfer. See the current [Firebase pricing](https://firebase.google.com/pricing), [Firestore quotas](https://firebase.google.com/docs/firestore/quotas), and [Hosting limits](https://firebase.google.com/docs/hosting/usage-quotas-pricing) before expanding use. If a Spark quota is exceeded, a feature may pause until its quota resets. No billing account means the project cannot accrue paid usage charges.
+
+To deploy future changes from a machine authorized on the Firebase project:
+
+```sh
+npx firebase-tools login
+npx firebase-tools deploy --only hosting,firestore:rules,auth
+```
+
+The Firebase web config in `firebase-config.js` contains public client identifiers required by the browser app; it is not a server secret. Access is protected by `firestore.rules`: signed-in members can read shared campus records, and each member can edit or delete only records they created. The rules deploy replaces the Firestore rules in the console. Attachments in Firebase mode are stored as Firestore document data and capped at 450 KB; use a public link for larger files. Existing SQLite accounts are not transferred; users sign up again through Firebase Authentication. The 54 built-in starter guides are available to signed-in users without creating sample member uploads.
 
 ## API overview
 

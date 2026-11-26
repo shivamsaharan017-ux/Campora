@@ -17,6 +17,9 @@ STATIC_FILES = {
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/firebase-config.js": ("firebase-config.js", "text/javascript; charset=utf-8"),
+    "/firebase-cloud.js": ("firebase-cloud.js", "text/javascript; charset=utf-8"),
+    "/starter-guides.json": ("starter-guides.json", "application/json; charset=utf-8"),
 }
 
 

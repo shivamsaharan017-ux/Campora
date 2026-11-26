@@ -1,5 +1,21 @@
 const appRoot = document.getElementById('app');
 const API_BASE = String(window.CAMPORA_API_BASE || '').replace(/\/$/, '');
+const firebaseConfig = window.CAMPORA_FIREBASE_CONFIG;
+const firebaseConfigured = Boolean(firebaseConfig?.apiKey && firebaseConfig?.projectId && firebaseConfig?.appId && !String(firebaseConfig.apiKey).includes('YOUR_'));
+let firebaseService = null;
+let firebaseInitError = '';
+if (firebaseConfigured) {
+  window.CAMPORA_FIREBASE_ENABLED = true;
+  try {
+    const { connectFirebase } = await import('./firebase-cloud.js');
+    firebaseService = connectFirebase(firebaseConfig);
+  } catch (error) {
+    firebaseInitError = error?.message || 'Firebase could not initialize.';
+    console.error('Campora Firebase initialization failed:', error);
+  }
+} else {
+  window.CAMPORA_FIREBASE_ENABLED = false;
+}
 
 const iconPaths = {
   leaf: '<path d="M20 4c-8.5 0-14 4.4-14 11a5 5 0 0 0 5 5c6.6 0 9-7.5 9-16Z"/><path d="M5 20c2.5-5 6-8 11-11"/>',
@@ -120,6 +136,10 @@ let speechSequence = 0;
 let weatherRequestSequence = 0;
 
 async function apiRequest(path, options = {}) {
+  if (firebaseConfigured) {
+    if (firebaseService) return firebaseService.request(path, options);
+    throw new Error(firebaseInitError || 'Firebase is configured but the SDK could not start.');
+  }
   const headers = new Headers(options.headers || {});
   let body = options.body;
   if (body && typeof body !== 'string' && !(body instanceof FormData)) {
@@ -208,9 +228,9 @@ function renderAuth() {
           </form>
           <div class="auth-separator">or try the prototype</div>
           <button class="auth-demo" type="button" data-action="demo-login">Explore the shared preview</button>
-          ${state.serverError ? `<div class="alert-banner" role="alert" style="margin-top:14px"><span class="alert-symbol">${icon('circleHelp')}</span><div class="alert-copy"><h3 class="alert-title">API connection issue</h3><p class="alert-text">${escapeHtml(state.serverError)} Start the backend with the command in README.md.</p></div></div>` : ''}
-          <p class="auth-note">Passwords are salted and hashed by the local API. College single sign-on is not connected.</p>
-          <div class="auth-security">${icon('shield')} Local SQLite database · Secure session cookie</div>
+          ${state.serverError ? `<div class="alert-banner" role="alert" style="margin-top:14px"><span class="alert-symbol">${icon('circleHelp')}</span><div class="alert-copy"><h3 class="alert-title">${firebaseConfigured ? 'Firebase connection issue' : 'API connection issue'}</h3><p class="alert-text">${escapeHtml(state.serverError)} ${firebaseConfigured ? 'Check the Firebase web configuration and deployed Firestore rules.' : 'Start the backend with the command in README.md.'}</p></div></div>` : ''}
+          <p class="auth-note">${firebaseConfigured ? 'Email and password sign-in is handled by Firebase Authentication.' : 'Passwords are salted and hashed by the local API.'} College single sign-on is not connected.</p>
+          <div class="auth-security">${icon('shield')} ${firebaseConfigured ? 'Firebase Authentication · Shared Cloud Firestore' : 'Local SQLite database · Secure session cookie'}</div>
         </div>
       </section>
     </main><div class="toast-region" id="toast-region" aria-live="polite"></div>`;
@@ -288,6 +308,7 @@ function metricCard(label, value, unit, note, iconName, tone = '', trend = 'up')
 function miniStat(label, value, foot) { return `<div class="mini-stat"><div class="mini-stat-label">${label}</div><div class="mini-stat-value">${value}</div><div class="mini-stat-foot">${foot}</div></div>`; }
 function quickAction(label, iconName, view, tone = '') { return `<button class="quick-action" type="button" data-view="${view}"><span class="metric-icon ${tone}">${icon(iconName)}</span><span class="quick-action-label">${label}</span>${icon('arrow', 'quick-action-arrow')}</button>`; }
 function attachmentAction(item, label = 'Open shared resource') {
+  if (window.CAMPORA_FIREBASE_ENABLED && item.fileId) return `<button class="button button-quiet button-small" type="button" data-action="download-file" data-id="${escapeHtml(item.fileId)}" data-name="${escapeHtml(item.fileName || 'campus-resource')}">${icon('external')} Open ${escapeHtml(item.fileName || 'shared file')}</button>`;
   const url = item.materialLink || item.fileUrl;
   if (url) return `<a class="button button-quiet button-small" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" ${item.fileName ? 'download' : ''}>${icon('external')} ${item.fileName ? `Open ${escapeHtml(item.fileName)}` : label}</a>`;
   return item.fileName ? `<span class="pill neutral">${icon('book')} ${escapeHtml(item.fileName)} · this session</span>` : '';
@@ -660,7 +681,7 @@ function renderModal() {
     <div class="study-metadata" id="study-metadata" ${state.defaultPostType === 'study' ? '' : 'hidden'}><div class="form-field"><label class="field-label" for="post-department">Department</label><input class="text-field" id="post-department" name="department" placeholder="e.g. Life Sciences" maxlength="80" /></div><div class="form-field"><label class="field-label" for="post-subject">Subject</label><input class="text-field" id="post-subject" name="subject" placeholder="e.g. Cell Biology" maxlength="100" /></div><div class="form-field"><label class="field-label" for="post-unit">Unit</label><input class="text-field" id="post-unit" name="unit" placeholder="e.g. Unit 2 · Cell cycle" maxlength="100" /></div></div>
     <div class="form-row"><div class="form-field"><label class="field-label" for="post-quantity">Quantity or format</label><input class="text-field" id="post-quantity" name="quantity" placeholder="e.g. 1 copy, 8 meals, free course" /></div><div class="form-field"><label class="field-label" for="post-location">Pickup place</label><input class="text-field" id="post-location" name="location" placeholder="e.g. Student center or online" /></div></div>
     <div class="form-field"><label class="field-label" for="post-file">Attach notes or a resource (optional)</label><input class="text-field file-input" id="post-file" name="file" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,.jpg,.jpeg,.png" /><p class="form-help">Or share a public link</p><input class="text-field" id="post-link" name="link" type="url" placeholder="https://..." /></div>
-    <p class="form-help">Uploaded files are stored by the local server and can be downloaded by signed-in members. Avoid private information and follow campus safety guidance.</p><div class="modal-actions"><button class="button" type="button" data-action="close-modal">Cancel</button><button class="button button-primary" type="submit">${icon('plus')} Publish to campus</button></div></form></section></div>`;
+    <p class="form-help">${window.CAMPORA_FIREBASE_ENABLED ? 'Small attachments up to 450 KB are stored in Firestore so the project can stay on Firebase’s free plan. For larger files, add a public link. Avoid private information.' : 'Uploaded files are stored by the local server and can be downloaded by signed-in members. Avoid private information and follow campus safety guidance.'}</p><div class="modal-actions"><button class="button" type="button" data-action="close-modal">Cancel</button><button class="button button-primary" type="submit">${icon('plus')} Publish to campus</button></div></form></section></div>`;
 }
 function renderApp() {
   appRoot.innerHTML = `<div class="app-shell">${renderSidebar()}<div class="main-column">${renderTopbar()}${renderVoiceSetupBanner()}<main class="content-wrap" id="main-content">${renderView()}</main></div></div><div class="mobile-scrim ${state.mobileNavOpen ? 'open' : ''}" data-action="close-sidebar"></div>${renderProfileMenu()}${renderAssistant()}<div class="toast-region" id="toast-region" aria-live="polite"></div>${renderModal()}`;
@@ -1129,7 +1150,8 @@ function chooseVoiceFile() {
   input.onchange = () => {
     const file = input.files?.[0];
     if (!file || !state.voiceDraft) return;
-    if (file.size > 10 * 1024 * 1024) { toast('Please choose a file smaller than 10 MB.', 'error'); return; }
+    const maximum = window.CAMPORA_FIREBASE_ENABLED ? 450000 : 10 * 1024 * 1024;
+    if (file.size > maximum) { toast(window.CAMPORA_FIREBASE_ENABLED ? 'For the free Firestore setup, choose a file no larger than 450 KB or share a public link.' : 'Please choose a file smaller than 10 MB.', 'error'); return; }
     publishVoiceDraft(state.voiceDraft, file, false);
   };
   input.click();
@@ -1181,7 +1203,8 @@ async function addPost(form) {
   const values = new FormData(form);
   const type = String(values.get('type') || 'study');
   const file = values.get('file');
-  if (file && file.size > 10 * 1024 * 1024) { toast('Please choose a file smaller than 10 MB.', 'error'); return; }
+  const maximum = window.CAMPORA_FIREBASE_ENABLED ? 450000 : 10 * 1024 * 1024;
+  if (file?.size > maximum) { toast(window.CAMPORA_FIREBASE_ENABLED ? 'For the free Firestore setup, choose a file no larger than 450 KB or share a public link.' : 'Please choose a file smaller than 10 MB.', 'error'); return; }
   const endpoint = { study: '/api/sharing', food: '/api/food', update: '/api/updates', skill: '/api/skills' }[type] || '/api/sharing';
   try {
     const result = await apiRequest(endpoint, { method: 'POST', body: values });
@@ -1193,6 +1216,22 @@ async function addPost(form) {
   } catch (error) {
     toast(error.message || 'Could not publish your post.', 'error');
   }
+}
+
+async function downloadCloudFile(id, filename) {
+  try {
+    const result = await apiRequest(`/api/files/${encodeURIComponent(id)}`);
+    const file = result.file || {};
+    const binary = atob(file.base64 || '');
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+    const blobUrl = URL.createObjectURL(new Blob([bytes], { type: file.mimeType || 'application/octet-stream' }));
+    const anchor = document.createElement('a');
+    anchor.href = blobUrl;
+    anchor.download = file.fileName || filename || 'campus-resource';
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+  } catch (error) { toast(error.message || 'Could not open that attachment.', 'error'); }
 }
 
 appRoot.addEventListener('click', async event => {
@@ -1241,6 +1280,7 @@ appRoot.addEventListener('click', async event => {
     state.weatherData = null;
     loadWeatherForecast(state.weatherLocation);
   }
+  else if (action === 'download-file') downloadCloudFile(target.dataset.id, target.dataset.name);
   else if (action === 'update-filter') { state.updateFilter = target.dataset.filter; renderApp(); }
   else if (action === 'sharing-filter') { state.sharingFilter = target.dataset.filter; state.studyDepartmentFilter = 'All departments'; state.studySubjectFilter = 'All subjects'; state.studyUnitFilter = 'All units'; renderApp(); }
   else if (action === 'clear-study-filters') { state.studyDepartmentFilter = 'All departments'; state.studySubjectFilter = 'All subjects'; state.studyUnitFilter = 'All units'; renderApp(); }

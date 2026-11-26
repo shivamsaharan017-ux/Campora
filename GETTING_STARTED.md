@@ -8,6 +8,7 @@ This guide takes the downloadable Campora folder from a new MacBook to a working
 - `server.py`: Python API, authentication, SQLite setup, shared campus content, uploads, and note PDF route.
 - `frontend_server.py`: serves the web app and points it at the API.
 - `run_local.py`: starts the frontend and backend together.
+- `firebase.json`, `.firebaserc`, `firebase-config.js`, `firebase-cloud.js`, `firestore.rules`, `starter-guides.json`: configured Firebase Hosting, Auth, and Firestore setup.
 - `Dockerfile`, `compose.yaml`: optional Docker run setup.
 - `README.md`: project details, features, API, and configuration.
 
@@ -31,7 +32,7 @@ python3 --version
 
 The app uses the Python standard library, so no `pip install` is required. If Git is not available yet, run `git --version`; macOS will offer to install Apple's command-line developer tools.
 
-CoolBlock's weather forecast needs internet access on the machine running the backend. Enter a city or a more specific location such as `Pune, Maharashtra, India`; no browser location permission is needed. Weather data is supplied by Open-Meteo and attributed in the dashboard. Its free API is for non-commercial use.
+CoolBlock's weather forecast needs internet access. In local mode, the backend calls Open-Meteo; in Firebase mode, the browser calls it directly. Enter a city or a specific place such as `Pune, Maharashtra, India`; no browser location permission is needed. Its free API is for non-commercial use and is attributed in the dashboard.
 
 ## 2. Run the project locally
 
@@ -95,22 +96,34 @@ git push
 
 Review staged files before committing. Do not add the SQLite database, uploaded campus files, real passwords, API keys, or `.env` files to a public repository. `.gitignore` is set up to leave local `data/` and `.env` out of commits.
 
+## 5. Open the hosted version or deploy changes
+
+The live site is [https://campora-campus-hub-26b6a2.web.app](https://campora-campus-hub-26b6a2.web.app). It is configured to use Firebase Authentication and the default Cloud Firestore database. The Firebase project has no billing account linked and is intended to stay on the Spark plan.
+
+After changing files, sign in to the Firebase CLI with an account that has access to the project, then deploy the static site, Authentication providers, and Firestore rules:
+
+```sh
+npx firebase-tools login
+npx firebase-tools deploy --only hosting,firestore:rules,auth
+```
+
+`.firebaserc` already points to `campora-campus-hub-26b6a2`, and `firebase-config.js` contains the web app's public client config. Leave the project on Spark; do not attach a billing account or upgrade to Blaze. Cloud-mode attachments are capped at 450 KB; use a public link for larger files. Read the [Firebase deployment and quota details](README.md#firebase-deployment) before making project changes.
+
 ## Flow diagram
 
 ```mermaid
 flowchart TD
-    A[Download Campora ZIP] --> B[Unzip Campora folder on the new Mac]
-    B --> C[Check Python 3.10+ and Git]
-    C --> D[Run python3 run_local.py]
-    D --> E[Browser app at localhost:5173]
-    E --> F[Python API at localhost:8000]
-    F --> G[(SQLite database and uploads on this Mac)]
-    F -->|Location search and forecast| I[Open-Meteo weather API]
-    B --> H[Create an empty GitHub repository]
-    B --> I[git init, add, and commit]
-    I --> J[Connect origin and push main]
-    H --> J
-    J --> K[Edit files, commit, and push future updates]
+    A[Campora project folder] --> B[Local development: python3 run_local.py]
+    B --> C[Browser app at localhost:5173]
+    C --> D[Python API at localhost:8000]
+    D --> E[(SQLite database and uploads on this Mac)]
+    D -->|Location search and forecast| F[Open-Meteo weather API]
+    A --> G[GitHub repository: shivamsaharan017-ux/Campora]
+    G --> H[Commit and push project changes]
+    A --> I[Firebase Hosting: campora-campus-hub-26b6a2.web.app]
+    I --> J[Firebase Authentication]
+    J --> K[Cloud Firestore and deployed security rules]
+    I -->|Location search and forecast| F
 ```
 
 ## App request flow
