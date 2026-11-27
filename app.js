@@ -464,7 +464,13 @@ function openNotePdf(noteId) {
   const pdfUrl = URL.createObjectURL(makeSubjectNotesPdf(subject, department, chapters));
   const link = document.createElement('a');
   link.href = pdfUrl;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.setAttribute('aria-label', `Open ${subject} study notes as a PDF`);
+  document.body.append(link);
   link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 60_000);
 }
 function bars(values, labels, tone = '') {
   return `<div class="bar-chart" role="img" aria-label="Bar chart showing daily campus resource use"><div class="sr-only">Daily values: ${values.map((value, i) => `${labels[i]} ${value}`).join(', ')}</div>${values.map((value, i) => `<div class="bar-item"><span class="bar-value">${value}</span><span class="bar-fill ${tone}" style="--bar-height:${Math.max(12, Math.min(100, value))}%;--delay:${i * .06}s"></span><span class="bar-label">${labels[i]}</span></div>`).join('')}</div>`;
