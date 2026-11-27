@@ -429,6 +429,10 @@ export function connectFirebase(config) {
       const pathname = decodeURI(url.pathname);
       const method = String(options.method || 'GET').toUpperCase();
       const fields = decodeBody(options.body);
+      // The assistant only routes against the data already loaded into memory. It
+      // must not wait for Firebase Auth before replying, especially for a voice
+      // wake command issued while auth is still restoring in another tab.
+      if (pathname === '/api/assistant') return assistant(fields.message || '');
       const firebaseUser = await waitForAuth();
       if (method === 'POST' || method === 'PUT' || method === 'DELETE') return await mutate(method, pathname, fields, firebaseUser);
       if (pathname === '/api/session') return { user: firebaseUser ? await profileFor(firebaseUser) : null };
@@ -444,7 +448,6 @@ export function connectFirebase(config) {
         return { query: queryText, results: searchRecords(queryText) };
       }
       if (pathname === '/api/weather') return weather(url.searchParams.get('location') || '');
-      if (pathname === '/api/assistant') return assistant(fields.message || '');
       const fileMatch = /^\/api\/files\/([^/]+)$/.exec(pathname);
       if (fileMatch) {
         const file = await getDoc(doc(db, 'attachments', decodeURIComponent(fileMatch[1])));
